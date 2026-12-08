@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nettoyage</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#6b6b6b; --line:#d9d9d9; --accent:#7efff5; --accent-fg:#000; }
+  body[data-theme="dark"] { --bg:#18181a; --fg:#f2f2f2; --muted:#a0a0a0; --line:#3a3a3d; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,sans-serif; }
+  .head { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  h1 { font-size:16px; margin:0; flex:1; }
+  select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  button { background:var(--accent); color:var(--accent-fg); border:0; border-radius:6px; padding:6px 12px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  p { color:var(--muted); margin:0 0 12px; }
+  ul { list-style:none; padding:0; margin:0 0 16px; border:1px solid var(--line); border-radius:8px; }
+  li { display:flex; justify-content:space-between; padding:8px 12px; }
+  li + li { border-top:1px solid var(--line); }
+  .status { margin-top:12px; min-height:20px; }
+  .row { display:flex; gap:8px; }
+  .row button { flex:1; }
+  .secondary { background:transparent; color:var(--fg); border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1 id="title"></h1>
+  <select id="lang" aria-label="Language"><option value="fr">FR</option><option value="en">EN</option></select>
+</div>
+<p id="intro"></p>
+<ul>
+  <li><span id="l-comp"></span><strong id="v-comp">–</strong></li>
+  <li><span id="l-aff"></span><strong id="v-aff">–</strong></li>
+  <li><span id="l-boards"></span><strong id="v-boards">–</strong></li>
+  <li><span id="l-checked"></span><strong id="v-checked">–</strong></li>
+</ul>
+<div class="row">
+  <button id="scan" class="secondary"></button>
+  <button id="clean"></button>
+</div>
+<div class="status" id="status"></div>
+<script>
+const T = {
+  fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur les composants, à tous les niveaux.",
+        comp:"Composants (librairie locale)", aff:"Composants concernés", boards:"Boards analysées", checked:"Boards cochées",
+        scan:"Analyser", clean:"Nettoyer", done:(n)=>`${n} board(s) décochée(s).`, none:"Rien à nettoyer." },
+  en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on components, at all levels.",
+        comp:"Components (local library)", aff:"Affected components", boards:"Boards scanned", checked:"Boards ticked",
+        scan:"Scan", clean:"Clean", done:(n)=>`${n} board(s) unticked.`, none:"Nothing to clean." }
+};
+const $ = (id)=>document.getElementById(id);
+let lang = (navigator.language||"fr").startsWith("fr") ? "fr" : "en";
+let last = null;
+document.body.dataset.theme = new URLSearchParams(location.search).get("theme") || "light";
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("lang").value = lang;
+  $("title").textContent = t.title; $("intro").textContent = t.intro;
+  $("l-comp").textContent = t.comp; $("l-aff").textContent = t.aff;
+  $("l-boards").textContent = t.boards; $("l-checked").textContent = t.checked;
+  $("scan").textContent = t.scan; $("clean").textContent = t.clean;
+  if (last) {
+    $("v-comp").textContent = last.components; $("v-aff").textContent = last.componentsAffected;
+    $("v-boards").textContent = last.boards; $("v-checked").textContent = last.checked;
+    $("clean").disabled = last.checked === 0;
+  }
+}
+const send = (type)=>parent.postMessage({ type }, "*");
+$("lang").onchange = (e)=>{ lang = e.target.value; render(); };
+$("scan").onclick = ()=>{ $("status").textContent=""; send("scan"); };
+$("clean").onclick = ()=>send("clean");
+
+window.addEventListener("message", (e)=>{
+  const m = e.data; if (!m) return;
+  if (m.type === "theme") document.body.dataset.theme = m.theme;
+  if (m.type === "scan-result") { last = m.data; render(); }
+  if (m.type === "clean-result") {
+    last = m.data; render();
+    $("status").textContent = m.changed ? T[lang].done(m.changed) : T[lang].none;
+  }
+});
+render(); send("scan");
+</script>
+</body>
+</html>
