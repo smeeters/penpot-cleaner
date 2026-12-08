@@ -30,9 +30,9 @@
   <select id="lang" aria-label="Language"><option value="fr">FR</option><option value="en">EN</option></select>
 </div>
 <p id="intro"></p>
+<select id="scope" style="width:100%;margin-bottom:12px" aria-label="Scope"><option value="selection"></option><option value="page"></option></select>
 <ul>
   <li><span id="l-comp"></span><strong id="v-comp">–</strong></li>
-  <li><span id="l-aff"></span><strong id="v-aff">–</strong></li>
   <li><span id="l-boards"></span><strong id="v-boards">–</strong></li>
   <li><span id="l-checked"></span><strong id="v-checked">–</strong></li>
 </ul>
@@ -43,11 +43,11 @@
 <div class="status" id="status"></div>
 <script>
 const T = {
-  fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur les composants, à tous les niveaux.",
-        comp:"Composants (librairie locale)", aff:"Composants concernés", boards:"Boards analysées", checked:"Boards cochées",
+  fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur les composants, à tous les niveaux, dans la sélection ou la page.",
+        scope:"Périmètre", sel:"Sélection", page:"Page courante", comp:"Composants trouvés", boards:"Boards de composants", checked:"Boards cochées", empty:"Sélectionne un élément ou choisis « Page courante ».", busy:"Analyse…",
         scan:"Analyser", clean:"Nettoyer", done:(n)=>`${n} board(s) décochée(s).`, none:"Rien à nettoyer." },
-  en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on components, at all levels.",
-        comp:"Components (local library)", aff:"Affected components", boards:"Boards scanned", checked:"Boards ticked",
+  en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on components, at all levels, in the selection or the page.",
+        scope:"Scope", sel:"Selection", page:"Current page", comp:"Components found", boards:"Component boards", checked:"Boards ticked", empty:"Select an element or choose \"Current page\".", busy:"Scanning…",
         scan:"Scan", clean:"Clean", done:(n)=>`${n} board(s) unticked.`, none:"Nothing to clean." }
 };
 const $ = (id)=>document.getElementById(id);
@@ -60,30 +60,34 @@ function render() {
   document.documentElement.lang = lang;
   $("lang").value = lang;
   $("title").textContent = t.title; $("intro").textContent = t.intro;
-  $("l-comp").textContent = t.comp; $("l-aff").textContent = t.aff;
+  $("l-comp").textContent = t.comp;
+  const o = $("scope").options; o[0].textContent = t.sel; o[1].textContent = t.page; $("scope").setAttribute("aria-label", t.scope);
   $("l-boards").textContent = t.boards; $("l-checked").textContent = t.checked;
   $("scan").textContent = t.scan; $("clean").textContent = t.clean;
   if (last) {
-    $("v-comp").textContent = last.components; $("v-aff").textContent = last.componentsAffected;
+    $("v-comp").textContent = last.components;
     $("v-boards").textContent = last.boards; $("v-checked").textContent = last.checked;
     $("clean").disabled = last.checked === 0;
   }
 }
-const send = (type)=>parent.postMessage({ type }, "*");
+const send = (type)=>{ $("status").textContent = T[lang].busy; parent.postMessage({ type, scope: $("scope").value }, "*"); };
 $("lang").onchange = (e)=>{ lang = e.target.value; render(); };
-$("scan").onclick = ()=>{ $("status").textContent=""; send("scan"); };
+$("scan").onclick = ()=>send("scan");
+$("scope").onchange = ()=>{ last=null; ["v-comp","v-boards","v-checked"].forEach(i=>$(i).textContent="–"); $("clean").disabled=true; if ($("scope").value==="selection") send("scan"); };
 $("clean").onclick = ()=>send("clean");
 
 window.addEventListener("message", (e)=>{
   const m = e.data; if (!m) return;
   if (m.type === "theme") document.body.dataset.theme = m.theme;
-  if (m.type === "scan-result") { last = m.data; render(); }
+  if (m.type === "scan-result") { last = m.data; $("status").textContent = (last.boards===0 && $("scope").value==="selection") ? T[lang].empty : ""; render(); }
+  if (m.type === "selection-changed" && $("scope").value === "selection") send("scan");
+  if (m.type === "error") $("status").textContent = m.message;
   if (m.type === "clean-result") {
     last = m.data; render();
     $("status").textContent = m.changed ? T[lang].done(m.changed) : T[lang].none;
   }
 });
-render(); send("scan");
+render(); $("clean").disabled = true; send("scan");
 </script>
 </body>
 </html>

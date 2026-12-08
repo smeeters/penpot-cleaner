@@ -1,67 +1,74 @@
-// Nettoyage / Viewer Cleanup — Penpot plugin (logic, runs in the plugin sandbox)
-penpot.ui.open("Nettoyage", `index.html?theme=${penpot.theme}`, { width: 320, height: 380 });
+// Nettoyage / Viewer Cleanup — Penpot plugin (logic, plugin sandbox)
+// Scope: current selection or current page only (never the whole file).
+penpot.ui.open("Nettoyage", `index.html?theme=${penpot.theme}`, { width: 320, height: 400 });
 
-// Every board of a component main: the root, nested boards and, for variants, the container.
-function collectBoards(main) {
-  const out = [];
-  const walk = (s) => {
-    if (typeof s.showInViewMode === "boolean") out.push(s);
-    (s.children || []).forEach(walk);
-  };
-  walk(main);
-  const p = main.parent;
-  if (p && p.isVariantContainer && p.isVariantContainer() && typeof p.showInViewMode === "boolean") {
-    out.push(p);
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const send = (m) => penpot.ui.sendMessage(m);
+
+function insideMain(shape) {
+  let p = shape.parent;
+  while (p) {
+    if (p.isMainComponent && p.isMainComponent()) return true;
+    if (p.isVariantContainer && p.isVariantContainer()) return true;
+    p = p.parent;
   }
-  return out;
+  return false;
 }
 
-function scan() {
-  const comps = penpot.library.local.components;
-  let boards = 0;
-  let checked = 0;
-  let componentsAffected = 0;
-  const seen = new Set();
-  for (const c of comps) {
-    const main = c.mainInstance();
-    if (!main) continue;
-    const list = collectBoards(main).filter((b) => !seen.has(b.id));
-    list.forEach((b) => seen.add(b.id));
-    const on = list.filter((b) => b.showInViewMode).length;
-    boards += list.length;
-    checked += on;
-    if (on) componentsAffected++;
-  }
-  return { components: comps.length, componentsAffected, boards, checked };
-}
-
-function clean() {
-  const comps = penpot.library.local.components;
-  const seen = new Set();
-  let changed = 0;
-  for (const c of comps) {
-    const main = c.mainInstance();
-    if (!main) continue;
-    for (const b of collectBoards(main)) {
-      if (seen.has(b.id)) continue;
-      seen.add(b.id);
-      if (b.showInViewMode) {
-        b.showInViewMode = false;
-        changed++;
-      }
+// Walk the scope; collect every board that sits in a component main (all levels).
+async function collect(scope) {
+  const roots = scope === "page" ? [penpot.currentPage.root] : penpot.selection.slice();
+  const stack = roots.map((r) => ({ s: r, inMain: scope === "page" ? false : insideMain(r) }));
+  const boards = [];
+  const mains = new Set();
+  let visited = 0;
+  while (stack.length) {
+    const { s, inMain } = stack.pop();
+    const isMain = !!(s.isMainComponent && s.isMainComponent());
+    const isVar = !!(s.isVariantContainer && s.isVariantContainer());
+    const flag = inMain || isMain || isVar;
+    if (isMain) mains.add(s.id);
+    if (flag && typeof s.showInViewMode === "boolean") boards.push(s);
+    (s.children || []).forEach((c) => stack.push({ s: c, inMain: flag }));
+    if (++visited % 300 === 0) {
+      send({ type: "progress", visited });
+      await tick();
     }
   }
-  return changed;
+  return { boards, mains: mains.size, visited };
 }
 
-penpot.ui.onMessage((msg) => {
+function summary(r) {
+  return {
+    visited: r.visited,
+    components: r.mains,
+    boards: r.boards.length,
+    checked: r.boards.filter((b) => b.showInViewMode).length,
+  };
+}
+
+penpot.ui.onMessage(async (msg) => {
   if (!msg || !msg.type) return;
-  if (msg.type === "scan") {
-    penpot.ui.sendMessage({ type: "scan-result", data: scan() });
-  } else if (msg.type === "clean") {
-    const changed = clean();
-    penpot.ui.sendMessage({ type: "clean-result", changed, data: scan() });
+  try {
+    if (msg.type === "scan") {
+      send({ type: "scan-result", data: summary(await collect(msg.scope)) });
+    } else if (msg.type === "clean") {
+      const r = await collect(msg.scope);
+      let changed = 0;
+      for (const b of r.boards) {
+        if (b.showInViewMode) {
+          b.showInViewMode = false;
+          changed++;
+          if (changed % 300 === 0) await tick();
+        }
+      }
+      send({ type: "clean-result", changed, data: summary(r) });
+    }
+  } catch (e) {
+    send({ type: "error", message: String((e && e.message) || e) });
   }
 });
 
-penpot.on("themechange", (theme) => penpot.ui.sendMessage({ type: "theme", theme }));
+// Cheap auto-refresh only when the user works on a selection.
+penpot.on("selectionchange", () => send({ type: "selection-changed" }));
+penpot.on("themechange", (theme) => send({ type: "theme", theme }));
