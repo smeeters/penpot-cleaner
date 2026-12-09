@@ -12,16 +12,19 @@
   .head { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
   h1 { font-size:16px; margin:0; flex:1; }
   select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  #scope { width:100%; margin-bottom:12px; }
   button { background:var(--accent); color:var(--accent-fg); border:0; border-radius:6px; padding:6px 12px; font-weight:600; cursor:pointer; }
   button:disabled { opacity:.4; cursor:default; }
   p { color:var(--muted); margin:0 0 12px; }
   ul { list-style:none; padding:0; margin:0 0 16px; border:1px solid var(--line); border-radius:8px; }
-  li { display:flex; justify-content:space-between; padding:8px 12px; }
+  li { display:flex; align-items:center; gap:8px; padding:8px 12px; }
   li + li { border-top:1px solid var(--line); }
-  .status { margin-top:12px; min-height:20px; }
+  li label { flex:1; display:flex; align-items:center; gap:8px; cursor:pointer; }
+  li strong { font-variant-numeric:tabular-nums; }
   .row { display:flex; gap:8px; }
   .row button { flex:1; }
   .secondary { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  .status { margin-top:12px; min-height:20px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -30,11 +33,11 @@
   <select id="lang" aria-label="Language"><option value="fr">FR</option><option value="en">EN</option></select>
 </div>
 <p id="intro"></p>
-<select id="scope" style="width:100%;margin-bottom:12px" aria-label="Scope"><option value="selection"></option><option value="page"></option></select>
+<select id="scope"><option value="selection"></option><option value="page"></option></select>
 <ul>
-  <li><span id="l-comp"></span><strong id="v-comp">–</strong></li>
-  <li><span id="l-boards"></span><strong id="v-boards">–</strong></li>
-  <li><span id="l-checked"></span><strong id="v-checked">–</strong></li>
+  <li><label><input type="checkbox" id="k-main" checked><span id="l-main"></span></label><strong id="v-main">–</strong></li>
+  <li><label><input type="checkbox" id="k-copy" checked><span id="l-copy"></span></label><strong id="v-copy">–</strong></li>
+  <li><label><input type="checkbox" id="k-free" checked><span id="l-free"></span></label><strong id="v-free">–</strong></li>
 </ul>
 <div class="row">
   <button id="scan" class="secondary"></button>
@@ -43,51 +46,61 @@
 <div class="status" id="status"></div>
 <script>
 const T = {
-  fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur les composants, à tous les niveaux, dans la sélection ou la page.",
-        scope:"Périmètre", sel:"Sélection", page:"Page courante", comp:"Composants trouvés", boards:"Boards de composants", checked:"Boards cochées", empty:"Aucun composant principal trouvé.", busy:"Analyse…",
-        scan:"Analyser", clean:"Nettoyer", done:(n)=>`${n} board(s) décochée(s).`, none:"Rien à nettoyer." },
-  en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on components, at all levels, in the selection or the page.",
-        scope:"Scope", sel:"Selection", page:"Current page", comp:"Components found", boards:"Component boards", checked:"Boards ticked", empty:"No main component found.", busy:"Scanning…",
-        scan:"Scan", clean:"Clean", done:(n)=>`${n} board(s) unticked.`, none:"Nothing to clean." }
+  fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur la sélection ou la page. Les chiffres indiquent boards cochées / boards trouvées.",
+        sel:"Sélection", page:"Page courante", main:"Composants principaux", copy:"Copies de composants", free:"Boards libres",
+        scan:"Analyser", clean:"Nettoyer", busy:"Analyse…", empty:"Rien trouvé dans ce périmètre.",
+        done:(n)=>`${n} board(s) décochée(s).`, none:"Rien à nettoyer." },
+  en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on the selection or the page. Figures show ticked / found boards.",
+        sel:"Selection", page:"Current page", main:"Component mains", copy:"Component copies", free:"Free boards",
+        scan:"Scan", clean:"Clean", busy:"Scanning…", empty:"Nothing found in this scope.",
+        done:(n)=>`${n} board(s) unticked.`, none:"Nothing to clean." }
 };
+const KINDS = ["main","copy","free"];
 const $ = (id)=>document.getElementById(id);
 let lang = (navigator.language||"fr").startsWith("fr") ? "fr" : "en";
 let last = null;
 document.body.dataset.theme = new URLSearchParams(location.search).get("theme") || "light";
 
+const wanted = ()=>KINDS.filter(k=>$("k-"+k).checked);
+function updateClean() {
+  $("clean").disabled = !last || wanted().reduce((n,k)=>n+last.kinds[k].checked,0) === 0;
+}
 function render() {
   const t = T[lang];
   document.documentElement.lang = lang;
   $("lang").value = lang;
   $("title").textContent = t.title; $("intro").textContent = t.intro;
-  $("l-comp").textContent = t.comp;
-  const o = $("scope").options; o[0].textContent = t.sel; o[1].textContent = t.page; $("scope").setAttribute("aria-label", t.scope);
-  $("l-boards").textContent = t.boards; $("l-checked").textContent = t.checked;
+  const o = $("scope").options; o[0].textContent = t.sel; o[1].textContent = t.page;
+  KINDS.forEach(k=>{
+    $("l-"+k).textContent = t[k];
+    $("v-"+k).textContent = last ? `${last.kinds[k].checked} / ${last.kinds[k].boards}` : "–";
+  });
   $("scan").textContent = t.scan; $("clean").textContent = t.clean;
-  if (last) {
-    $("v-comp").textContent = last.components;
-    $("v-boards").textContent = last.boards; $("v-checked").textContent = last.checked;
-    $("clean").disabled = last.checked === 0;
-  }
+  updateClean();
 }
-const send = (type)=>{ $("status").textContent = T[lang].busy; parent.postMessage({ type, scope: $("scope").value }, "*"); };
+const send = (type)=>{ $("status").textContent = T[lang].busy; parent.postMessage({ type, scope:$("scope").value, kinds:wanted() }, "*"); };
 $("lang").onchange = (e)=>{ lang = e.target.value; render(); };
 $("scan").onclick = ()=>send("scan");
-$("scope").onchange = ()=>{ last=null; ["v-comp","v-boards","v-checked"].forEach(i=>$(i).textContent="–"); $("clean").disabled=true; if ($("scope").value==="selection") send("scan"); };
 $("clean").onclick = ()=>send("clean");
+$("scope").onchange = ()=>{ last = null; render(); if ($("scope").value === "selection") send("scan"); };
+KINDS.forEach(k=>$("k-"+k).onchange = updateClean);
 
 window.addEventListener("message", (e)=>{
   const m = e.data; if (!m) return;
   if (m.type === "theme") document.body.dataset.theme = m.theme;
-  if (m.type === "scan-result") { last = m.data; $("status").textContent = last.boards===0 ? T[lang].empty + " (" + last.visited + ")" : ""; render(); }
-  if (m.type === "selection-changed" && $("scope").value === "selection") send("scan");
-  if (m.type === "error") $("status").textContent = m.message;
+  if (m.type === "scan-result") {
+    last = m.data; render();
+    const total = KINDS.reduce((n,k)=>n+last.kinds[k].boards,0);
+    $("status").textContent = total === 0 ? `${T[lang].empty} (${last.visited})` : "";
+  }
   if (m.type === "clean-result") {
     last = m.data; render();
     $("status").textContent = m.changed ? T[lang].done(m.changed) : T[lang].none;
   }
+  if (m.type === "selection-changed" && $("scope").value === "selection") send("scan");
+  if (m.type === "error") $("status").textContent = m.message;
 });
-render(); $("clean").disabled = true; send("scan");
+render(); send("scan");
 </script>
 </body>
 </html>

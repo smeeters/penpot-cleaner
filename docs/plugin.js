@@ -1,61 +1,66 @@
 // Nettoyage / Viewer Cleanup — Penpot plugin (logic, plugin sandbox)
-// Scope: current selection or current page only (never the whole file).
-penpot.ui.open("Nettoyage", `index.html?theme=${penpot.theme}`, { width: 320, height: 400 });
+// Unticks "Show in view mode" on any board in the selection or the current page:
+// component mains, component copies and free boards (each can be switched on/off in the UI).
+penpot.ui.open("Nettoyage", `index.html?theme=${penpot.theme}`, { width: 320, height: 460 });
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const send = (m) => penpot.ui.sendMessage(m);
 
-// API name differs between Penpot versions: try each known spelling.
-function isMain(s) {
+// API names differ between Penpot versions: try each known spelling.
+function call(s, names) {
   if (!s) return false;
-  for (const fn of ["isComponentMainInstance", "isMainComponent"]) {
+  for (const fn of names) {
     if (typeof s[fn] === "function") {
       try { if (s[fn]()) return true; } catch (e) {}
     }
   }
   return false;
 }
+const isMain = (s) => call(s, ["isComponentMainInstance", "isMainComponent"]);
+const isCopy = (s) => call(s, ["isComponentCopyInstance", "isComponentCopy"]);
+const isVariantBox = (s) => call(s, ["isVariantContainer"]);
 
-function insideMain(shape) {
-  let p = shape.parent;
-  while (p) {
-    if (isMain(p)) return true;
-    if (p.isVariantContainer && p.isVariantContainer()) return true;
-    p = p.parent;
+// Context inherited from ancestors (needed when the scope starts inside a component).
+function ancestry(shape) {
+  let inMain = false, inCopy = false;
+  for (let p = shape.parent; p; p = p.parent) {
+    if (isMain(p) || isVariantBox(p)) inMain = true;
+    if (isCopy(p)) inCopy = true;
   }
-  return false;
+  return { inMain, inCopy };
 }
 
-// Walk the scope; collect every board that sits in a component main (all levels).
+// Walk the scope and collect every shape that has the option, tagged main | copy | free.
 async function collect(scope) {
   const roots = scope === "page" ? [penpot.currentPage.root] : penpot.selection.slice();
-  const stack = roots.map((r) => ({ s: r, inMain: scope === "page" ? false : insideMain(r) }));
-  const boards = [];
+  const stack = roots.map((r) => ({ s: r, ...(scope === "page" ? { inMain: false, inCopy: false } : ancestry(r)) }));
+  const items = [];
   const mains = new Set();
   let visited = 0;
   while (stack.length) {
-    const { s, inMain } = stack.pop();
-    const isMainShape = isMain(s);
-    const isVar = !!(s.isVariantContainer && s.isVariantContainer());
-    const flag = inMain || isMainShape || isVar;
-    if (isMainShape && !inMain) mains.add(s.id); // count each component once, not nested parts
-    if (flag && typeof s.showInViewMode === "boolean") boards.push(s);
-    (s.children || []).forEach((c) => stack.push({ s: c, inMain: flag }));
+    const { s, inMain, inCopy } = stack.pop();
+    const main = inMain || isMain(s) || isVariantBox(s);
+    const copy = !main && (inCopy || isCopy(s));
+    if (isMain(s) && !inMain) mains.add(s.id);
+    if (typeof s.showInViewMode === "boolean") {
+      items.push({ shape: s, kind: main ? "main" : copy ? "copy" : "free" });
+    }
+    (s.children || []).forEach((c) => stack.push({ s: c, inMain: main, inCopy: copy }));
     if (++visited % 300 === 0) {
       send({ type: "progress", visited });
       await tick();
     }
   }
-  return { boards, mains: mains.size, visited };
+  return { items, visited, components: mains.size };
 }
 
 function summary(r) {
-  return {
-    visited: r.visited,
-    components: r.mains || (r.boards.length ? 1 : 0),
-    boards: r.boards.length,
-    checked: r.boards.filter((b) => b.showInViewMode).length,
-  };
+  const out = { visited: r.visited, components: r.components, kinds: {} };
+  for (const k of ["main", "copy", "free"]) {
+    const list = r.items.filter((i) => i.kind === k);
+    out.kinds[k] = { boards: list.length, checked: list.filter((i) => i.shape.showInViewMode).length };
+  }
+  return out;
 }
 
 penpot.ui.onMessage(async (msg) => {
@@ -64,11 +69,12 @@ penpot.ui.onMessage(async (msg) => {
     if (msg.type === "scan") {
       send({ type: "scan-result", data: summary(await collect(msg.scope)) });
     } else if (msg.type === "clean") {
+      const kinds = new Set(msg.kinds || ["main", "copy", "free"]);
       const r = await collect(msg.scope);
       let changed = 0;
-      for (const b of r.boards) {
-        if (b.showInViewMode) {
-          b.showInViewMode = false;
+      for (const { shape, kind } of r.items) {
+        if (kinds.has(kind) && shape.showInViewMode) {
+          shape.showInViewMode = false;
           changed++;
           if (changed % 300 === 0) await tick();
         }
