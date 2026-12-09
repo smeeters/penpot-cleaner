@@ -1,0 +1,60 @@
+/* Nothing to See Here — interface « Lanterne » (charte commune aux plugins). Polices embarquées (licence SIL OFL, voir fonts/). */
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;font-style:normal;font-display:swap;src:url(../fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:"Jersey 10";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/jersey-10-latin-400-normal.woff2) format('woff2')}
+:root{
+  --night:#16141D; --surface:#1F1C29; --raised:#2A2636; --line:#3A3549;
+  --ink:#EEEBF5; --dim:#A9A2BC; --faint:#7A7390;
+  --lantern:#FFF487; --glow:rgba(255,244,135,.16);
+  --fail:#FF7A7A; --fail-bg:rgba(255,122,122,.13); --warn:#FFBE5C; --warn-bg:rgba(255,190,92,.13); --pass:#6BDDAA; --pass-bg:rgba(107,221,170,.12);
+  --display:"Jersey 10","Arial Narrow",sans-serif; --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0}
+html,body{margin:0;height:100%}
+body{background:var(--night);color:var(--ink);font:15px/1.45 var(--body);display:grid;grid-template-rows:56px 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--lantern);outline-offset:2px}
+.grow{flex:1;min-width:0}
+.row{display:flex;align-items:center;gap:10px}
+.sm{font-size:13px;color:var(--dim)}
+
+/* ---------- Header (identique aux autres plugins) ---------- */
+.top{display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;border-bottom:1px solid var(--line)}
+.top .logo{width:34px;height:34px}
+.top .name{font:400 21px/1 var(--display);color:var(--lantern);letter-spacing:.02em}
+.lang{margin-left:auto;display:flex;border-radius:10px;background:var(--surface);padding:3px;border:1px solid var(--line)}
+.lang button{border:0;background:none;padding:4px 8px;border-radius:7px;font:700 11px var(--body);color:var(--dim);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--lantern);color:var(--night)}
+
+/* ---------- Corps ---------- */
+main{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:16px;padding:16px 18px 28px}
+.seg{display:flex;border-radius:10px;background:var(--surface);padding:3px;border:1px solid var(--line)}
+.seg button{flex:1;border:0;background:none;padding:7px 10px;border-radius:7px;font:700 13px var(--body);color:var(--dim);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--lantern);color:var(--night)}
+.card{border-radius:14px;background:var(--surface);padding:6px 14px;display:flex;flex-direction:column}
+.krow{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer}
+.krow+.krow{border-top:1px solid var(--line)}
+
+/* ---------- Pastilles, boutons ---------- */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;border:0}
+.pill.w{background:var(--warn-bg);color:var(--warn)}.pill.p{background:var(--pass-bg);color:var(--pass)}.pill.n{background:var(--raised);color:var(--dim)}
+.actions{justify-content:space-between}
+.text-btn{background:none;border:0;color:var(--lantern);font:700 13px var(--body);cursor:pointer;padding:4px}
+.btn{height:40px;padding:0 22px;border:0;border-radius:12px;background:var(--lantern);color:var(--night);font:700 14px var(--body);cursor:pointer;box-shadow:0 0 18px var(--glow)}
+.btn:disabled{opacity:.4;cursor:default;box-shadow:none}
+
+/* ---------- Interrupteur ---------- */
+.sw2{position:relative;margin-left:auto;width:32px;height:18px;flex:none}
+.sw2 input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw2 span{position:absolute;inset:0;border-radius:999px;background:var(--line);pointer-events:none}
+.sw2 span::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:left .15s}
+.sw2 input:checked+span{background:var(--lantern)}.sw2 input:checked+span::after{left:16px;background:var(--night)}
+.sw2 input:focus-visible+span{outline:2px solid var(--lantern);outline-offset:2px}
+
+/* ---------- Toast ---------- */
+#toast{position:fixed;left:16px;right:16px;bottom:16px;padding:10px 14px;border-radius:12px;background:var(--lantern);color:var(--night);font-size:14px;font-weight:700;opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none;z-index:30}
+#toast.show{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nothing to See Here</title>
+  <script type="module" crossorigin src="./index.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DEiRXzDN.css">
+</head>
+<body>
+<header class="top">
+  <span id="logo"></span><span class="name">Nothing to See Here</span>
+  <div class="lang" id="lang" role="group">
+    <button data-l="en" aria-pressed="true">EN</button>
+    <button data-l="fr" aria-pressed="false">FR</button>
+  </div>
+</header>
+
+<main id="main">
+  <p class="sm" id="intro"></p>
+  <div class="seg" id="scope" role="group">
+    <button data-s="selection" aria-pressed="true"></button>
+    <button data-s="page" aria-pressed="false"></button>
+  </div>
+  <section class="card" id="kinds">
+    <label class="krow"><span class="grow" data-k="main"></span><span class="pill n" id="n-main">–</span><span class="sw2"><input type="checkbox" id="k-main" checked><span></span></span></label>
+    <label class="krow"><span class="grow" data-k="copy"></span><span class="pill n" id="n-copy">–</span><span class="sw2"><input type="checkbox" id="k-copy" checked><span></span></span></label>
+    <label class="krow"><span class="grow" data-k="free"></span><span class="pill n" id="n-free">–</span><span class="sw2"><input type="checkbox" id="k-free" checked><span></span></span></label>
+  </section>
+  <div class="row actions">
+    <button class="text-btn" id="scan"></button>
+    <button class="btn" id="clean"></button>
+  </div>
+  <div class="sm status" id="status" role="status" aria-live="polite"></div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

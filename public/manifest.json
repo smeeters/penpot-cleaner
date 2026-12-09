@@ -1,0 +1,12 @@
+{
+  "name": "Nothing to See Here",
+  "description": "Unticks \"Show in view mode\" on component mains, component copies and free boards, in the selection or on the current page: typically after importing a library from Figma. Available in English and French.",
+  "version": 2,
+  "code": "plugin.js",
+  "icon": "icon.png",
+  "permissions": [
+    "content:read",
+    "content:write",
+    "allow:localstorage"
+  ]
+}
