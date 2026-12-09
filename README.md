@@ -1,4 +1,4 @@
-# Circulez, y'a rien à voir
+# La Grande Lessive
 
 Plugin Penpot qui décoche **« Afficher en mode visualisation »** sur les composants importés de Figma (et sur toute autre board qui porte l'option). Disponible en français et en anglais ([read in English](README.en.md)).
 
