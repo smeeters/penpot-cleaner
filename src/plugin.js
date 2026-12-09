@@ -7,7 +7,7 @@ function getSetting(k, d) { try { const v = penpot.localStorage.getItem(k); retu
 function setSetting(k, v) { try { penpot.localStorage.setItem(k, v); } catch (e) { /* noop */ } }
 
 // Le titre du panneau suit la dernière langue choisie dans l'UI ; par défaut : anglais.
-const PANEL_TITLE = { en: 'Nothing to See Here', fr: "Circulez, y'a rien à voir" };
+const PANEL_TITLE = { en: 'Nothing to See Here', fr: "La Grande Lessive" };
 penpot.ui.open(PANEL_TITLE[getSetting('lang', 'en')] || PANEL_TITLE.en, 'index.html', { width: 400, height: 560 });
 
 const tick = () => new Promise((r) => setTimeout(r, 0));

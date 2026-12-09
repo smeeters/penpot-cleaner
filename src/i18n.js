@@ -33,7 +33,7 @@ const DICT = {
     'err.NO_SELECTION': 'Nothing is selected.',
   },
   fr: {
-    'app.title': "Circulez, y'a rien à voir",
+    'app.title': "La Grande Lessive",
     'lang.label': 'Langue',
     'lang.en.title': 'English',
     'lang.fr.title': 'Français',
