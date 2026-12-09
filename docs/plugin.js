@@ -38,7 +38,7 @@ async function collect(scope) {
     const isMainShape = isMain(s);
     const isVar = !!(s.isVariantContainer && s.isVariantContainer());
     const flag = inMain || isMainShape || isVar;
-    if (isMainShape) mains.add(s.id);
+    if (isMainShape && !inMain) mains.add(s.id); // count each component once, not nested parts
     if (flag && typeof s.showInViewMode === "boolean") boards.push(s);
     (s.children || []).forEach((c) => stack.push({ s: c, inMain: flag }));
     if (++visited % 300 === 0) {
@@ -52,7 +52,7 @@ async function collect(scope) {
 function summary(r) {
   return {
     visited: r.visited,
-    components: r.mains,
+    components: r.mains || (r.boards.length ? 1 : 0),
     boards: r.boards.length,
     checked: r.boards.filter((b) => b.showInViewMode).length,
   };
