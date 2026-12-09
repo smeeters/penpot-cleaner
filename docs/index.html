@@ -44,10 +44,10 @@
 <script>
 const T = {
   fr: { title:"Nettoyage", intro:"Décoche « Afficher en mode visualisation » sur les composants, à tous les niveaux, dans la sélection ou la page.",
-        scope:"Périmètre", sel:"Sélection", page:"Page courante", comp:"Composants trouvés", boards:"Boards de composants", checked:"Boards cochées", empty:"Sélectionne un élément ou choisis « Page courante ».", busy:"Analyse…",
+        scope:"Périmètre", sel:"Sélection", page:"Page courante", comp:"Composants trouvés", boards:"Boards de composants", checked:"Boards cochées", empty:"Aucun composant principal trouvé.", busy:"Analyse…",
         scan:"Analyser", clean:"Nettoyer", done:(n)=>`${n} board(s) décochée(s).`, none:"Rien à nettoyer." },
   en: { title:"Viewer Cleanup", intro:"Unticks \"Show in view mode\" on components, at all levels, in the selection or the page.",
-        scope:"Scope", sel:"Selection", page:"Current page", comp:"Components found", boards:"Component boards", checked:"Boards ticked", empty:"Select an element or choose \"Current page\".", busy:"Scanning…",
+        scope:"Scope", sel:"Selection", page:"Current page", comp:"Components found", boards:"Component boards", checked:"Boards ticked", empty:"No main component found.", busy:"Scanning…",
         scan:"Scan", clean:"Clean", done:(n)=>`${n} board(s) unticked.`, none:"Nothing to clean." }
 };
 const $ = (id)=>document.getElementById(id);
@@ -79,7 +79,7 @@ $("clean").onclick = ()=>send("clean");
 window.addEventListener("message", (e)=>{
   const m = e.data; if (!m) return;
   if (m.type === "theme") document.body.dataset.theme = m.theme;
-  if (m.type === "scan-result") { last = m.data; $("status").textContent = (last.boards===0 && $("scope").value==="selection") ? T[lang].empty : ""; render(); }
+  if (m.type === "scan-result") { last = m.data; $("status").textContent = last.boards===0 ? T[lang].empty + " (" + last.visited + ")" : ""; render(); }
   if (m.type === "selection-changed" && $("scope").value === "selection") send("scan");
   if (m.type === "error") $("status").textContent = m.message;
   if (m.type === "clean-result") {

@@ -5,10 +5,21 @@ penpot.ui.open("Nettoyage", `index.html?theme=${penpot.theme}`, { width: 320, he
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const send = (m) => penpot.ui.sendMessage(m);
 
+// API name differs between Penpot versions: try each known spelling.
+function isMain(s) {
+  if (!s) return false;
+  for (const fn of ["isComponentMainInstance", "isMainComponent"]) {
+    if (typeof s[fn] === "function") {
+      try { if (s[fn]()) return true; } catch (e) {}
+    }
+  }
+  return false;
+}
+
 function insideMain(shape) {
   let p = shape.parent;
   while (p) {
-    if (p.isMainComponent && p.isMainComponent()) return true;
+    if (isMain(p)) return true;
     if (p.isVariantContainer && p.isVariantContainer()) return true;
     p = p.parent;
   }
@@ -24,10 +35,10 @@ async function collect(scope) {
   let visited = 0;
   while (stack.length) {
     const { s, inMain } = stack.pop();
-    const isMain = !!(s.isMainComponent && s.isMainComponent());
+    const isMainShape = isMain(s);
     const isVar = !!(s.isVariantContainer && s.isVariantContainer());
-    const flag = inMain || isMain || isVar;
-    if (isMain) mains.add(s.id);
+    const flag = inMain || isMainShape || isVar;
+    if (isMainShape) mains.add(s.id);
     if (flag && typeof s.showInViewMode === "boolean") boards.push(s);
     (s.children || []).forEach((c) => stack.push({ s: c, inMain: flag }));
     if (++visited % 300 === 0) {
